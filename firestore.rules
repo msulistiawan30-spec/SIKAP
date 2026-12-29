@@ -1,0 +1,322 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Default-Deny Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Helper Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedInVerified() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function callerEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    // Ganti email admin pertama di bawah jika diperlukan, atau tambahkan admin baru lewat menu Administrator.
+    function isBootstrapAdmin() {
+      return isSignedInVerified()
+        && callerEmail() == 'msulistiawan30@admin.smk.belajar.id';
+    }
+
+    function userDocPath(email) {
+      return /databases/$(database)/documents/users/$(email);
+    }
+
+    function isActiveUser(email) {
+      return isSignedInVerified()
+        && (
+          isBootstrapAdmin()
+          || (exists(userDocPath(email))
+              && get(userDocPath(email)).data.status == 'active')
+        );
+    }
+
+    function isAdmin() {
+      return isSignedInVerified()
+        && (
+          isBootstrapAdmin()
+          || (exists(userDocPath(callerEmail()))
+              && get(userDocPath(callerEmail())).data.role == 'admin'
+              && get(userDocPath(callerEmail())).data.status == 'active')
+        );
+    }
+
+    function isValidEmailKey(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 160
+        && email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isValidPeriod(period) {
+      return period is string
+        && period.size() == 7
+        && period.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidStatusId(id) {
+      return id is string
+        && id.size() >= 14
+        && id.size() <= 180
+        && id.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}__[0-9]{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidConfigId(id) {
+      return id == 'institution';
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserAccount(data, emailKey) {
+      return data.keys().hasAll(['email', 'name', 'nip', 'position', 'positionNote', 'division', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'name', 'nip', 'position', 'positionNote', 'division', 'role', 'status', 'hasSignature', 'uid', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email == emailKey && data.email.size() <= 160
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.nip is string && data.nip.size() <= 40
+        && data.position is string && data.position.size() >= 2 && data.position.size() <= 120
+        && data.positionNote is string && data.positionNote.size() <= 200
+        && data.division is string && data.division.size() >= 2 && data.division.size() <= 160
+        && data.role in ['admin', 'user']
+        && data.status in ['active', 'inactive']
+        && isOptionalBool(data, 'hasSignature')
+        && isOptionalString(data, 'uid', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateProfile(data, emailKey) {
+      return data.keys().hasAll(['ownerEmail', 'updatedAt'])
+        && data.keys().hasOnly(['ownerEmail', 'signatureDataUrl', 'introParagraphs', 'updatedAt'])
+        && data.ownerEmail is string && data.ownerEmail == emailKey && data.ownerEmail.size() <= 160
+        && isOptionalString(data, 'signatureDataUrl', 350000)
+        && (!('introParagraphs' in data) || (data.introParagraphs is map && data.introParagraphs.size() <= 10))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReportStatus(data, statusId) {
+      return data.keys().hasAll(['ownerEmail', 'ownerName', 'period', 'year', 'month', 'completedCount', 'completedValues', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['ownerEmail', 'ownerName', 'period', 'year', 'month', 'completedCount', 'completedValues', 'status', 'updatedAt'])
+        && data.ownerEmail is string && isValidEmailKey(data.ownerEmail)
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 120
+        && data.period is string && isValidPeriod(data.period)
+        && statusId == data.ownerEmail + '__' + data.period
+        && data.year is int && data.year >= 2020 && data.year <= 2100
+        && data.month is int && data.month >= 1 && data.month <= 12
+        && data.completedCount is int && data.completedCount >= 0 && data.completedCount <= 7
+        && data.completedValues is list && data.completedValues.size() <= 7
+        && (data.completedValues.size() == 0 || data.completedValues[0] is string)
+        && data.status in ['belum', 'sebagian', 'lengkap']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserMonthlyReport(data, emailKey, periodKey) {
+      return data.keys().hasAll(['ownerEmail', 'period', 'year', 'month', 'reportDate', 'values', 'updatedAt'])
+        && data.keys().hasOnly(['ownerEmail', 'period', 'year', 'month', 'reportDate', 'driveMainFolderId', 'driveMonthFolderId', 'driveMonthFolderUrl', 'isPublicShared', 'values', 'updatedAt'])
+        && data.ownerEmail is string && data.ownerEmail == emailKey
+        && data.period is string && data.period == periodKey && isValidPeriod(data.period)
+        && data.year is int && data.year >= 2020 && data.year <= 2100
+        && data.month is int && data.month >= 1 && data.month <= 12
+        && data.reportDate is string && data.reportDate.size() == 10 && data.reportDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isOptionalString(data, 'driveMainFolderId', 128)
+        && isOptionalString(data, 'driveMonthFolderId', 128)
+        && isOptionalString(data, 'driveMonthFolderUrl', 300)
+        && isOptionalBool(data, 'isPublicShared')
+        && data.values is map && data.values.size() <= 7
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReportPhoto(data, emailKey, periodKey, photoId) {
+      return data.keys().hasAll(['id', 'ownerEmail', 'period', 'valueKey', 'activityId', 'fileName', 'dataUrl', 'width', 'height', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerEmail', 'period', 'valueKey', 'activityId', 'fileName', 'dataUrl', 'width', 'height', 'updatedAt'])
+        && data.id is string && data.id == photoId && data.id.size() >= 3 && data.id.size() <= 80
+        && data.ownerEmail is string && data.ownerEmail == emailKey
+        && data.period is string && data.period == periodKey && isValidPeriod(data.period)
+        && data.valueKey is string && data.valueKey in ['berorientasi_pelayanan', 'akuntabel', 'kompeten', 'harmonis', 'loyal', 'adaptif', 'kolaboratif']
+        && data.activityId is string && data.activityId.size() >= 1 && data.activityId.size() <= 80
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 750000
+        && data.width is int && data.width >= 1 && data.width <= 4000
+        && data.height is int && data.height >= 1 && data.height <= 4000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInstitutionConfig(data) {
+      return data.keys().hasAll(['provinceName', 'departmentName', 'schoolName', 'address', 'phone', 'updatedAt'])
+        && data.keys().hasOnly(['provinceName', 'departmentName', 'schoolName', 'address', 'phone', 'logoDataUrl', 'updatedBy', 'updatedAt'])
+        && data.provinceName is string && data.provinceName.size() >= 2 && data.provinceName.size() <= 120
+        && data.departmentName is string && data.departmentName.size() >= 2 && data.departmentName.size() <= 120
+        && data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 150
+        && data.address is string && data.address.size() >= 2 && data.address.size() <= 220
+        && data.phone is string && data.phone.size() >= 2 && data.phone.size() <= 80
+        && isOptionalString(data, 'logoDataUrl', 350000)
+        && isOptionalString(data, 'updatedBy', 160)
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // users/{email}: Admin manages full directory; user reads own record & edits position/positionNote/signature flag only.
+    match /users/{email} {
+      allow get: if isSignedInVerified() && isValidEmailKey(email) && (callerEmail() == email || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedInVerified()
+        && isValidEmailKey(email)
+        && isValidUserAccount(incoming(), email)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedInVerified()
+        && isValidEmailKey(email)
+        && isValidUserAccount(incoming(), email)
+        && incoming().createdAt == existing().createdAt
+        && incoming().email == existing().email
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            callerEmail() == email
+            && existing().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['position', 'positionNote', 'hasSignature', 'uid', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedInVerified() && isValidEmailKey(email) && isAdmin();
+    }
+
+    // userProfiles/{email}: STRICTLY OWNER ONLY (Admin CANNOT read other users' signatures or drafts).
+    match /userProfiles/{email} {
+      allow get: if isSignedInVerified() && isValidEmailKey(email) && callerEmail() == email && isActiveUser(email);
+
+      allow create: if isSignedInVerified()
+        && isValidEmailKey(email)
+        && isValidPrivateProfile(incoming(), email)
+        && incoming().updatedAt == request.time
+        && callerEmail() == email
+        && isActiveUser(email);
+
+      allow update: if isSignedInVerified()
+        && isValidEmailKey(email)
+        && isValidPrivateProfile(incoming(), email)
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().updatedAt == request.time
+        && callerEmail() == email
+        && isActiveUser(email)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['signatureDataUrl', 'introParagraphs', 'updatedAt']);
+
+      allow delete: if isSignedInVerified() && isValidEmailKey(email) && callerEmail() == email && isActiveUser(email);
+    }
+
+    // reportStatuses/{statusId}: Status summary only (NO Drive links, NO photos, NO activity content).
+    match /reportStatuses/{statusId} {
+      allow get: if isSignedInVerified() && isValidStatusId(statusId) && (isAdmin() || resource.data.ownerEmail == callerEmail());
+      allow list: if isSignedInVerified() && (isAdmin() || resource.data.ownerEmail == callerEmail());
+
+      allow create: if isSignedInVerified()
+        && isValidStatusId(statusId)
+        && isValidReportStatus(incoming(), statusId)
+        && incoming().updatedAt == request.time
+        && incoming().ownerEmail == callerEmail()
+        && isActiveUser(callerEmail());
+
+      allow update: if isSignedInVerified()
+        && isValidStatusId(statusId)
+        && isValidReportStatus(incoming(), statusId)
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().period == existing().period
+        && incoming().updatedAt == request.time
+        && existing().ownerEmail == callerEmail()
+        && isActiveUser(callerEmail())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'completedCount', 'completedValues', 'status', 'updatedAt']);
+
+      allow delete: if isSignedInVerified() && isValidStatusId(statusId) && isAdmin();
+    }
+
+    // userReports/{email}/months/{period}: STRICTLY OWNER ONLY (Admin CANNOT read or open other users' reports/Drive links).
+    match /userReports/{email}/months/{period} {
+      allow get: if isSignedInVerified() && isValidEmailKey(email) && isValidPeriod(period) && callerEmail() == email && isActiveUser(email);
+      allow list: if isSignedInVerified() && isValidEmailKey(email) && callerEmail() == email && isActiveUser(email);
+
+      allow create: if isSignedInVerified()
+        && isValidEmailKey(email)
+        && isValidPeriod(period)
+        && isValidUserMonthlyReport(incoming(), email, period)
+        && incoming().updatedAt == request.time
+        && callerEmail() == email
+        && isActiveUser(email);
+
+      allow update: if isSignedInVerified()
+        && isValidEmailKey(email)
+        && isValidPeriod(period)
+        && isValidUserMonthlyReport(incoming(), email, period)
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().period == existing().period
+        && incoming().updatedAt == request.time
+        && callerEmail() == email
+        && isActiveUser(email)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['reportDate', 'driveMainFolderId', 'driveMonthFolderId', 'driveMonthFolderUrl', 'isPublicShared', 'values', 'updatedAt']);
+
+      allow delete: if isSignedInVerified() && isValidEmailKey(email) && isValidPeriod(period) && callerEmail() == email && isActiveUser(email);
+
+      // photos/{photoId}: STRICTLY OWNER ONLY — persists compressed evidence photos per BerAKHLAK report.
+      match /photos/{photoId} {
+        allow get: if isSignedInVerified() && isValidEmailKey(email) && isValidPeriod(period) && callerEmail() == email && isActiveUser(email);
+        allow list: if isSignedInVerified() && isValidEmailKey(email) && isValidPeriod(period) && callerEmail() == email && isActiveUser(email);
+
+        allow create: if isSignedInVerified()
+          && isValidEmailKey(email)
+          && isValidPeriod(period)
+          && isValidReportPhoto(incoming(), email, period, photoId)
+          && incoming().updatedAt == request.time
+          && callerEmail() == email
+          && isActiveUser(email);
+
+        allow update: if isSignedInVerified()
+          && isValidEmailKey(email)
+          && isValidPeriod(period)
+          && isValidReportPhoto(incoming(), email, period, photoId)
+          && incoming().ownerEmail == existing().ownerEmail
+          && incoming().period == existing().period
+          && incoming().id == existing().id
+          && incoming().updatedAt == request.time
+          && callerEmail() == email
+          && isActiveUser(email);
+
+        allow delete: if isSignedInVerified() && isValidEmailKey(email) && isValidPeriod(period) && callerEmail() == email && isActiveUser(email);
+      }
+    }
+
+    // appConfig/institution: Public to active signed-in users for PDF letterhead; editable ONLY by Admin.
+    match /appConfig/{configId} {
+      allow get: if isSignedInVerified() && isValidConfigId(configId) && (isAdmin() || isActiveUser(callerEmail()));
+
+      allow create, update: if isSignedInVerified()
+        && isValidConfigId(configId)
+        && isValidInstitutionConfig(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+    }
+  }
+}

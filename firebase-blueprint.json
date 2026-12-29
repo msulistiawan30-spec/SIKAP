@@ -1,0 +1,273 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Data akun pegawai SMK Negeri Dander yang dikelola oleh administrator.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Alamat email Google pribadi pengguna (huruf kecil).",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "description": "Nama lengkap pegawai beserta gelar.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "nip": {
+          "type": "string",
+          "description": "Nomor Induk Pegawai (opsional untuk non-ASN).",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "position": {
+          "type": "string",
+          "description": "Jabatan pegawai.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "positionNote": {
+          "type": "string",
+          "description": "Keterangan tambahan jabatan pada blok tanda tangan.",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "division": {
+          "type": "string",
+          "description": "Bagian atau tugas utama pegawai (misal: Buku Induk Siswa).",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "user"],
+          "description": "Peran akses aplikasi."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"],
+          "description": "Status keaktifan akun pegawai."
+        },
+        "hasSignature": {
+          "type": "boolean",
+          "description": "Penanda apakah pengguna sudah mengunggah tanda tangan PNG."
+        },
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID yang tertaut saat login pertama.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan akun (server timestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir (server timestamp)."
+        }
+      },
+      "required": ["email", "name", "nip", "position", "positionNote", "division", "role", "status", "createdAt", "updatedAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Data privat milik pengguna sendiri: tanda tangan PNG dan paragraf pengantar khusus bagian tugas.",
+      "type": "object",
+      "properties": {
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "signatureDataUrl": {
+          "type": "string",
+          "description": "Gambar tanda tangan PNG terkompresi dalam data URL.",
+          "maxLength": 350000
+        },
+        "introParagraphs": {
+          "type": "object",
+          "description": "Peta paragraf pengantar kustom per kode nilai BerAKHLAK."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerEmail", "updatedAt"]
+    },
+    "ReportStatus": {
+      "title": "ReportStatus",
+      "description": "Ringkasan status laporan bulanan tanpa isi kegiatan, foto, atau tautan Drive.",
+      "type": "object",
+      "properties": {
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "period": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+          "minLength": 7,
+          "maxLength": 7
+        },
+        "year": {
+          "type": "integer"
+        },
+        "month": {
+          "type": "integer"
+        },
+        "completedCount": {
+          "type": "integer"
+        },
+        "completedValues": {
+          "type": "array",
+          "description": "Daftar maksimal 7 kode nilai BerAKHLAK yang sudah diunggah."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["belum", "sebagian", "lengkap"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerEmail", "ownerName", "period", "year", "month", "completedCount", "completedValues", "status", "updatedAt"]
+    },
+    "UserMonthlyReport": {
+      "title": "UserMonthlyReport",
+      "description": "Dokumen laporan bulanan privat milik pengguna sendiri termasuk kegiatan, riwayat, dan metadata file Drive.",
+      "type": "object",
+      "properties": {
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "period": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+          "minLength": 7,
+          "maxLength": 7
+        },
+        "year": {
+          "type": "integer"
+        },
+        "month": {
+          "type": "integer"
+        },
+        "reportDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "driveMainFolderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "driveMonthFolderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "driveMonthFolderUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "isPublicShared": {
+          "type": "boolean"
+        },
+        "values": {
+          "type": "object",
+          "description": "Data 7 kartu nilai BerAKHLAK (kegiatan, output, tujuan, metadata file PDF Drive)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerEmail", "period", "year", "month", "reportDate", "values", "updatedAt"]
+    },
+    "InstitutionConfig": {
+      "title": "InstitutionConfig",
+      "description": "Konfigurasi kop surat resmi sekolah dan logo Provinsi Jawa Timur.",
+      "type": "object",
+      "properties": {
+        "provinceName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "departmentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "address": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 220
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "logoDataUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["provinceName", "departmentName", "schoolName", "address", "phone", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{email}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Daftar pegawai terdaftar. Admin mengelola penuh; user hanya membaca miliknya dan mengubah jabatan/keterangan."
+    },
+    "/userProfiles/{email}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Tanda tangan PNG dan paragraf kustom privat milik pengguna."
+    },
+    "/reportStatuses/{statusId}": {
+      "schema": { "$ref": "#/entities/ReportStatus" },
+      "description": "Ringkasan status laporan bulanan untuk pemantauan admin tanpa membuka isi atau tautan Drive."
+    },
+    "/userReports/{email}/months/{period}": {
+      "schema": { "$ref": "#/entities/UserMonthlyReport" },
+      "description": "Isi laporan SKP bulanan privat milik pengguna sendiri."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/InstitutionConfig" },
+      "description": "Konfigurasi kop surat resmi sekolah dan logo Jawa Timur."
+    }
+  }
+}

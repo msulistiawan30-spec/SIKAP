@@ -1,0 +1,6 @@
+{
+  "name": "SIKAP DANDER",
+  "description": "Satu Sistem, Terukur, Kontribusi Nyata — Pembuat laporan SKP bulanan berbasis nilai BerAKHLAK untuk pegawai SMK Negeri Dander.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
