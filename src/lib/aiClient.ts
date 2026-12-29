@@ -7,6 +7,10 @@ export class AiQuotaError extends Error {
   }
 }
 
+const API_BASE = (
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) || ''
+).replace(/\/$/, '');
+
 async function postAi<T>(endpoint: string, body: Record<string, unknown>): Promise<T> {
   const token = await getFreshIdToken();
   if (!token) {
@@ -17,7 +21,7 @@ async function postAi<T>(endpoint: string, body: Record<string, unknown>): Promi
   const timeoutId = setTimeout(() => controller.abort(), 24_000);
 
   try {
-    const res = await fetch(endpoint, {
+    const res = await fetch(`${API_BASE}${endpoint}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -26,6 +30,13 @@ async function postAi<T>(endpoint: string, body: Record<string, unknown>): Promi
       body: JSON.stringify(body),
       signal: controller.signal,
     });
+
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error(
+        'Fitur AI belum terhubung ke server backend pada alamat ini. Anda tetap dapat mengisi kegiatan, output, tujuan, dan paragraf secara manual.'
+      );
+    }
 
     const data = (await res.json().catch(() => ({}))) as {
       error?: string;

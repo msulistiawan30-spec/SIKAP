@@ -9,8 +9,17 @@ const PORT = Number(process.env.PORT || 3000);
 const BOOTSTRAP_ADMIN_EMAIL = 'msulistiawan30@admin.smk.belajar.id';
 
 // Ultra-fast primary model + fallback model for responsive free-tier AI
-const PRIMARY_FAST_MODEL = 'gemini-3.5-flash-lite';
+const PRIMARY_FAST_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const FALLBACK_MODEL = 'gemini-helium';
+
+const ALLOWED_ORIGINS = new Set(
+  [
+    'https://msulistiawan30-spec.github.io',
+    ...(process.env.ALLOWED_ORIGIN ? process.env.ALLOWED_ORIGIN.split(',') : []),
+  ]
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean)
+);
 
 // Load Firebase project config safely on server
 const firebaseConfigPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
@@ -202,6 +211,22 @@ function handleGeminiError(res: Response, err: unknown): void {
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+
+  // Scoped CORS for static frontend (e.g., GitHub Pages) calling free backend API
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    const origin = (req.headers.origin || '').replace(/\/$/, '');
+    if (origin && ALLOWED_ORIGINS.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
