@@ -18,6 +18,47 @@ function escapeDriveQuery(val: string): string {
   return val.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
+async function parseDriveErrorMessage(
+  res: Response,
+  actionLabel: string
+): Promise<string> {
+  const raw = await res.text().catch(() => '');
+  let reason = '';
+  let apiMessage = '';
+  try {
+    const parsed = JSON.parse(raw) as {
+      error?: {
+        message?: string;
+        errors?: { reason?: string; message?: string }[];
+      };
+    };
+    apiMessage = parsed.error?.message || '';
+    reason = parsed.error?.errors?.[0]?.reason || '';
+  } catch {
+    apiMessage = raw;
+  }
+
+  if (
+    reason === 'storageQuotaExceeded' ||
+    apiMessage.toLowerCase().includes('storage quota has been exceeded')
+  ) {
+    return 'Penyimpanan Google Drive akun ini sudah penuh (melebihi kuota 15 GB bersama Gmail & Google Photos). Kosongkan file/Sampah di drive.google.com, photos.google.com, atau Gmail, lalu coba unggah kembali. Sementara itu, Anda tetap bisa menekan "Simpan Draf" dan "Unduh PDF".';
+  }
+  if (
+    reason === 'rateLimitExceeded' ||
+    reason === 'userRateLimitExceeded'
+  ) {
+    return 'Terlalu banyak permintaan ke Google Drive dalam waktu singkat. Tunggu beberapa detik lalu coba lagi.';
+  }
+  if (reason === 'accessNotConfigured') {
+    return 'Google Drive API belum diaktifkan pada proyek Google Cloud aplikasi ini.';
+  }
+  if (res.status === 403 && reason === 'insufficientFilePermissions') {
+    return 'Aplikasi tidak memiliki izin untuk mengubah file atau folder tersebut di Google Drive.';
+  }
+  return `${actionLabel}: ${apiMessage || `kode ${res.status}`}`;
+}
+
 async function driveFetch(
   url: string,
   accessToken: string,
@@ -55,8 +96,9 @@ export async function findOrCreateFolder(
 
   const searchRes = await driveFetch(searchUrl, accessToken);
   if (!searchRes.ok) {
-    const errText = await searchRes.text().catch(() => '');
-    throw new Error(`Gagal mencari folder Google Drive: ${errText || searchRes.status}`);
+    throw new Error(
+      await parseDriveErrorMessage(searchRes, 'Gagal mencari folder Google Drive')
+    );
   }
 
   const searchData = (await searchRes.json()) as { files?: DriveFileResponse[] };
@@ -88,8 +130,9 @@ export async function findOrCreateFolder(
   );
 
   if (!createRes.ok) {
-    const errText = await createRes.text().catch(() => '');
-    throw new Error(`Gagal membuat folder "${folderName}": ${errText || createRes.status}`);
+    throw new Error(
+      await parseDriveErrorMessage(createRes, `Gagal membuat folder "${folderName}"`)
+    );
   }
 
   const created = (await createRes.json()) as DriveFileResponse;
@@ -184,8 +227,9 @@ export async function uploadOrUpdatePdfInDrive(
   });
 
   if (!uploadRes.ok) {
-    const errText = await uploadRes.text().catch(() => '');
-    throw new Error(`Gagal mengunggah PDF ke Google Drive: ${errText || uploadRes.status}`);
+    throw new Error(
+      await parseDriveErrorMessage(uploadRes, 'Gagal mengunggah PDF ke Google Drive')
+    );
   }
 
   const result = (await uploadRes.json()) as DriveFileResponse;
@@ -242,9 +286,8 @@ export async function setFolderAnyoneCanView(
     );
 
     if (!permRes.ok) {
-      const errText = await permRes.text().catch(() => '');
       throw new Error(
-        `Gagal mengatur izin berbagi folder Drive: ${errText || permRes.status}`
+        await parseDriveErrorMessage(permRes, 'Gagal mengatur izin berbagi folder Drive')
       );
     }
   }

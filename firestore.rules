@@ -230,8 +230,19 @@ service cloud.firestore {
     }
 
     // reportStatuses/{statusId}: Status summary only (NO Drive links, NO photos, NO activity content).
+    function isStatusOwnedByCaller(statusId) {
+      return statusId.size() > callerEmail().size() + 2
+        && statusId[0:callerEmail().size() + 2] == callerEmail() + '__';
+    }
+
     match /reportStatuses/{statusId} {
-      allow get: if isSignedInVerified() && isValidStatusId(statusId) && (isAdmin() || resource.data.ownerEmail == callerEmail());
+      allow get: if isSignedInVerified()
+        && isValidStatusId(statusId)
+        && (
+          isAdmin()
+          || isStatusOwnedByCaller(statusId)
+          || (resource != null && resource.data.ownerEmail == callerEmail())
+        );
       allow list: if isSignedInVerified() && (isAdmin() || resource.data.ownerEmail == callerEmail());
 
       allow create: if isSignedInVerified()

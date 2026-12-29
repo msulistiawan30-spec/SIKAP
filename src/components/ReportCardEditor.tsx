@@ -670,9 +670,14 @@ export function ReportCardEditor({
         setNeedReauthButton(true);
         setNotice({ type: 'warn', text: err.message });
       } else {
+        const rawMsg =
+          err instanceof Error ? err.message : 'Gagal mengunggah PDF ke Google Drive.';
+        const isFirestorePerm = rawMsg.includes('Missing or insufficient permissions');
         setNotice({
           type: 'err',
-          text: err instanceof Error ? err.message : 'Gagal mengunggah PDF ke Google Drive.',
+          text: isFirestorePerm
+            ? 'PDF berhasil diunggah, tetapi penyimpanan status laporan ditolak oleh aturan database. Coba tekan "Perbarui & Upload" kembali atau muat ulang halaman.'
+            : rawMsg,
         });
       }
     } finally {
