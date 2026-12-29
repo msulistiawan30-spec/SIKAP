@@ -160,12 +160,12 @@ export const BERAKHLAK_VALUES: readonly BerakhlakMeta[] = [
 
 export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
-export const EAST_JAVA_LOGO_URL =
-  '/assets/aistudio/East_Java_Province_Emblem_-_Colored_-_2048x2048_-_zonalogo.com__1__78e98346.png';
-export const SCHOOL_LOGO_URL =
-  '/assets/aistudio/WhatsApp_Image_2026-11-04_at_10.39.02_fdf0f0d7.png';
+const BASE_URL = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+
+export const EAST_JAVA_LOGO_URL = `${BASE_URL}/assets/aistudio/East_Java_Province_Emblem_-_Colored_-_2048x2048_-_zonalogo.com__1__78e98346.png`;
+export const SCHOOL_LOGO_URL = `${BASE_URL}/assets/aistudio/WhatsApp_Image_2026-11-04_at_10.39.02_fdf0f0d7.png`;
 export const DEFAULT_EMBLEM_FALLBACK_URL = EAST_JAVA_LOGO_URL;
-export const CAMPUS_HERO_URL = '/src/assets/images/smkn_dander_campus_1798512134034.jpg';
+export const CAMPUS_HERO_URL = `${BASE_URL}/src/assets/images/smkn_dander_campus_1798512134034.jpg`;
 
 // Field max lengths synced with firebase-blueprint.json & firestore.rules
 export const LIMITS = {
