@@ -1042,13 +1042,6 @@ export function ReportCardEditor({
           {/* TAB 2: Foto Bukti Dokumentasi */}
           {tab === 'photos' && (
             <div className="space-y-4">
-              <div className="flex items-start gap-2.5 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <span>
-                  <strong>Pengingat Privasi Siswa:</strong> Sebelum mengunggah foto bukti, buramkan data pribadi siswa (NIK, NISN lengkap, alamat rumah, atau nomor telepon). Minimal 1 foto per laporan.
-                </span>
-              </div>
-
               {validActivities.length === 0 ? (
                 <div className="text-center py-10 px-4 border border-dashed border-slate-300 rounded-xl text-sm text-slate-500">
                   Isi minimal satu kegiatan pada tab <strong>1. Pengantar &amp; Kegiatan</strong> terlebih dahulu.
